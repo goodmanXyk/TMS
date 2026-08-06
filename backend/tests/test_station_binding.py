@@ -166,3 +166,23 @@ def test_create_task_with_initial_status(client, admin_headers, seeded_data):
     )
     assert resp.status_code == 201, resp.text
     assert resp.json()["status"] == "pending"
+
+def test_create_task_by_codes(client, admin_headers, seeded_data):
+    """模板编号 + 设备编号 创建任务（无需 UUID）。"""
+    tpl = seeded_data["template"]
+    dev = seeded_data["device"]
+    resp = client.post(
+        "/api/v1/tasks",
+        json={"template_code": tpl["code"], "device_codes": [dev["code"]], "name": "按编号创建", "status": "pending"},
+        headers=admin_headers,
+    )
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["device_name"] == dev["name"]
+
+    # 未知模板编号 -> 404
+    resp2 = client.post(
+        "/api/v1/tasks",
+        json={"template_code": "NO-TPL", "device_codes": [dev["code"]]},
+        headers=admin_headers,
+    )
+    assert resp2.status_code == 404

@@ -4,6 +4,7 @@
 > 领取/完成/失败子任务；TMS 据此推进状态，不关心设备内部如何执行。
 
 - 服务地址：`http://<服务器IP>:8000`
+- 所有时间均为**东八区本地时间**（Asia/Shanghai）
 - 所有接口前缀：`/api/v1`
 - 除登录、心跳外，均需请求头：`Authorization: Bearer <token>`
 
@@ -130,7 +131,19 @@ Content-Type: application/json
   "name": "咖啡订单-20260806-001"
 }
 ```
-- `subtask_device_ids`：按执行阶段为每个子任务指定设备（有几个设备就几个子任务，顺序即执行顺序）
+
+> 模板与设备也支持直接用**短编号（code）**，无需 UUID（推荐设备端/脚本使用）：
+> ```json
+> {
+>   "template_code": "CF-001",
+>   "device_codes": ["Coffee-01", "Lumi-01"],
+>   "name": "咖啡订单-001",
+>   "status": "pending"
+> }
+> ```
+> 编号可通过 `GET /api/v1/templates` / `GET /api/v1/devices` 查询获取。
+- `subtask_device_ids`：按执行阶段为每个子任务指定设备（有几个设备就几个子任务，顺序即执行顺序）；也可用 `device_codes` 传设备编号列表
+- `template_code`：模板编号（与 `template_id` 二选一）
 - `target_station_code`：**目标放置点**（下单时确定的工位/放置点编号，必须属于该模板的点位集合；不传表示无固定目标，如巡检）
 - `status`：初始状态（可选，默认 `created`；传 `queued` 则直接进入待领取，设备立即可领取）
 - 子任务 = 执行阶段（咖啡机做完 → Lumi 配送），**不包含站点步骤**；具体导航顺序由机器人程序决定

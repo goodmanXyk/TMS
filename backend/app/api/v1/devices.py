@@ -1,6 +1,6 @@
 """设备管理接口。"""
 
-from datetime import datetime, timezone
+from app.core.time_utils import now_local
 from math import ceil
 
 from fastapi import APIRouter, Depends, Query
@@ -187,7 +187,7 @@ async def device_heartbeat(
     if not device.is_enabled:
         raise ValidationError("设备未启用")
     device.status = DeviceStatus.ONLINE
-    device.last_seen_at = datetime.now(timezone.utc)
+    device.last_seen_at = now_local()
     db.add(device)
     await db.commit()
     await push_device_update(device, "device_online")

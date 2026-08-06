@@ -21,8 +21,10 @@ class TaskCreate(BaseModel):
       按模板步骤顺序为每个子任务指定执行设备；device_id 可省略（默认取第一个）。
     """
 
-    template_id: str
+    template_id: str | None = Field(default=None, description="模板ID（与 template_code 二选一）")
+    template_code: str | None = Field(default=None, description="模板编号（如 CF-001）")
     device_id: str | None = Field(default=None, description="主设备ID（可选）")
+    device_codes: list[str] | None = Field(default=None, description="设备编号列表（如 [Coffee-01, Lumi-01]，与 device_id/subtask_device_ids 二选一）")
     subtask_device_ids: list[str] | None = Field(
         default=None,
         description="按步骤顺序为每个子任务指定设备ID，长度必须等于模板步骤数",

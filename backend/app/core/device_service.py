@@ -1,6 +1,7 @@
 """设备在线状态服务：心跳仿真 + 离线扫描。"""
 
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
+from app.core.time_utils import now_local
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,7 +16,7 @@ from app.models.enums import DeviceStatus
 async def scan_offline_devices(db: AsyncSession) -> None:
     """心跳超时设备自动置离线。"""
     timeout = settings.DEVICE_HEARTBEAT_TIMEOUT_SECONDS
-    cutoff = datetime.now(timezone.utc) - timedelta(seconds=timeout)
+    cutoff = now_local() - timedelta(seconds=timeout)
     result = await db.execute(
         select(Device).where(
             Device.is_enabled.is_(True),

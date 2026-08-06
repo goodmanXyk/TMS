@@ -1,6 +1,6 @@
 """认证接口。"""
 
-from datetime import datetime, timezone
+from app.core.time_utils import now_local
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
@@ -27,7 +27,7 @@ async def login(body: LoginRequest, db: AsyncSession = Depends(get_db)):
     if not user.is_active:
         raise ForbiddenError("账号已禁用，请联系管理员")
 
-    user.last_login_at = datetime.now(timezone.utc)
+    user.last_login_at = now_local()
     db.add(user)
     await db.commit()
 

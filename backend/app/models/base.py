@@ -1,14 +1,16 @@
 """SQLAlchemy 声明式基类与公共模型基类。"""
 
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
+
+from app.core.time_utils import now_local
 
 from sqlalchemy import DateTime, String
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
 def _utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return now_local()
 
 
 class Base(DeclarativeBase):

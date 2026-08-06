@@ -1,6 +1,6 @@
 """服务重启恢复：遗留运行中任务置为失败，清空设备锁。"""
 
-from datetime import datetime, timezone
+from app.core.time_utils import now_local
 
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
@@ -21,7 +21,7 @@ async def startup_recovery() -> None:
             .where(Task.status == TaskStatus.RUNNING)
         )
         tasks = result.scalars().all()
-        now = datetime.now(timezone.utc)
+        now = now_local()
         for task in tasks:
             task.status = TaskStatus.FAILED
             task.error_message = "服务重启导致任务中断"

@@ -1,6 +1,6 @@
 """监控接口：概览统计 + WebSocket 实时推送。"""
 
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta
 
 from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
 from sqlalchemy import func, select
@@ -21,10 +21,9 @@ from app.exceptions import UnauthorizedError
 router = APIRouter(prefix="/monitor", tags=["监控"])
 
 
-def _today_range_utc() -> tuple[datetime, datetime]:
-    """返回本地自然日对应的 UTC 起止时间。"""
-    local_start = datetime.combine(date.today(), time.min).astimezone()
-    start = local_start.astimezone(timezone.utc)
+def _today_range() -> tuple[datetime, datetime]:
+    """返回本地自然日（东八区）起止时间。"""
+    start = datetime.combine(date.today(), time.min)
     return start, start + timedelta(days=1)
 
 
@@ -79,7 +78,7 @@ async def overview(
         or 0
     )
 
-    start, end = _today_range_utc()
+    start, end = _today_range()
     task_today = (
         await db.scalar(
             select(func.count())

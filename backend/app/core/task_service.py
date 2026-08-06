@@ -6,7 +6,7 @@
 - 子任务 = 一台设备的一个执行阶段（不包含导航步骤；导航由机器人程序自行决定）
 """
 
-from datetime import datetime, timezone
+from app.core.time_utils import now_local
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -66,7 +66,18 @@ async def create_task(
     - 任务 = 模板 + 目标放置点（可选）+ 执行设备（单设备或多设备阶段序列）
     - 子任务 = 执行阶段（一台设备一个阶段，action=execute）
     """
-    template = await db.get(TaskTemplate, body.template_id)
+    # ---- 模板：支持 ID 或 编号(code) ----
+    if body.template_id:
+        template = await db.get(TaskTemplate, body.template_id)
+    elif body.template_code:
+        stmt = select(TaskTemplate).where(TaskTemplate.code == body.template_code)
+        if body.site_id:
+            stmt = stmt.where(TaskTemplate.site_id == body.site_id)
+        template = await db.scalar(stmt)
+        if template is None:
+            raise NotFoundError(f"模板编号 '{body.template_code}' 不存在")
+    else:
+        raise ValidationError("请提供 template_id 或 template_code")
     if template is None:
         raise NotFoundError("任务模板不存在")
     if not template.is_enabled:
@@ -80,12 +91,19 @@ async def create_task(
     if body.status not in INITIAL_STATUSES:
         raise ValidationError("初始状态仅支持 待领取/已领取/正在执行/完成/失败")
 
-    # ---- 解析设备 ----
-    subtask_device_ids = body.subtask_device_ids
+    # ---- 解析设备：支持 设备ID列表 / 设备编号列表 / 单个设备ID ----
+    subtask_device_ids = list(body.subtask_device_ids) if body.subtask_device_ids else None
+    if subtask_device_ids is None and body.device_codes:
+        subtask_device_ids = []
+        for code in body.device_codes:
+            d = await db.scalar(
+                select(Device).where(Device.site_id == template.site_id, Device.code == code)
+            )
+            if d is None:
+                raise NotFoundError(f"设备编号 '{code}' 不存在（或不属于该模板场地）")
+            subtask_device_ids.append(d.id)
     primary_device_id = body.device_id
     if subtask_device_ids:
-        if not subtask_device_ids:
-            raise ValidationError("subtask_device_ids 不能为空")
         if primary_device_id is None:
             primary_device_id = subtask_device_ids[0]
         for did in subtask_device_ids:
@@ -98,7 +116,7 @@ async def create_task(
                 raise ValidationError(f"设备 {d.code} 与模板不属于同一场地")
     else:
         if primary_device_id is None:
-            raise ValidationError("请指定任务设备 device_id 或 subtask_device_ids")
+            raise ValidationError("请提供设备：device_id / subtask_device_ids / device_codes")
 
     device = await db.get(Device, primary_device_id)
     if device is None:
@@ -216,7 +234,7 @@ async def start_subtask(db: AsyncSession, task: Task, subtask: SubTask) -> Task:
     if subtask.status != SubTaskStatus.CLAIMED:
         raise ValidationError(f"子任务状态 {subtask.status.value} 不允许开始执行，请先领取")
 
-    now = datetime.now(timezone.utc)
+    now = now_local()
     subtask.status = SubTaskStatus.RUNNING
     subtask.started_at = now
     if task.status == TaskStatus.CLAIMED:
@@ -240,7 +258,7 @@ async def finish_subtask(db: AsyncSession, task: Task, subtask: SubTask) -> Task
     if subtask.status != SubTaskStatus.RUNNING:
         raise ValidationError(f"子任务状态 {subtask.status.value} 不允许完成")
 
-    now = datetime.now(timezone.utc)
+    now = now_local()
     subtask.status = SubTaskStatus.COMPLETED
     subtask.completed_at = now
     db.add(subtask)
@@ -272,7 +290,7 @@ async def fail_subtask(db: AsyncSession, task: Task, subtask: SubTask, message: 
     if subtask.status not in (SubTaskStatus.PENDING, SubTaskStatus.CLAIMED, SubTaskStatus.RUNNING):
         raise ValidationError(f"子任务状态 {subtask.status.value} 不允许上报失败")
 
-    now = datetime.now(timezone.utc)
+    now = now_local()
     subtask.status = SubTaskStatus.FAILED
     subtask.error_message = message
     subtask.completed_at = now
@@ -301,7 +319,7 @@ async def cancel_task(db: AsyncSession, task: Task) -> Task:
     if task.status not in (TaskStatus.PENDING, TaskStatus.CLAIMED, TaskStatus.RUNNING):
         raise ValidationError(f"当前状态 {task.status.value} 不允许取消")
 
-    now = datetime.now(timezone.utc)
+    now = now_local()
     task.status = TaskStatus.CANCELLED
     task.finished_at = now
     for st in task.subtasks:
