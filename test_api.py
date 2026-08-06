@@ -6,8 +6,6 @@ LOGIN_URL = BASE_URL + "/auth/login"
 CREATE_TASK_URL = BASE_URL + "/tasks"
 TASK_URL = BASE_URL + "/tasks"
 PENDING_URL = BASE_URL + "/tasks/pending"
-TEMPLATES_URL = BASE_URL + "/templates"
-DEVICES_URL = BASE_URL + "/devices"
 
 
 def headers(token):
@@ -27,41 +25,15 @@ def login():
         return None
 
 
-def get_templates(token):
-    """通过接口获取所有任务模板（用短编号 code，不是 UUID）"""
-    response = requests.get(TEMPLATES_URL + "?page=1&page_size=100", headers=headers(token))
-    if response.status_code == 200:
-        data = response.json()
-        print("\nTEMPLATES (total=%d)" % data["total"])
-        for t in data["items"]:
-            print("  编号: %s | 名称: %s | 场地: %s | 点位: %d" % (t["code"], t["name"], t.get("site_name"), t["step_count"]))
-        return data["items"]
-    else:
-        print("GET TEMPLATES FAILED:", response.status_code, response.text)
-        return []
-
-
-def get_devices(token):
-    """通过接口获取所有启用设备（用短编号 code，不是 UUID）"""
-    response = requests.get(DEVICES_URL + "?page=1&page_size=100&is_enabled=true", headers=headers(token))
-    if response.status_code == 200:
-        data = response.json()
-        print("\nDEVICES (total=%d)" % data["total"])
-        for d in data["items"]:
-            print("  编号: %s | 名称: %s | 场地: %s" % (d["code"], d["name"], d.get("site_name")))
-        return data["items"]
-    else:
-        print("GET DEVICES FAILED:", response.status_code, response.text)
-        return []
-
-
-def create_task(token, template_code, device_codes, name="测试任务"):
-    """创建任务：只创建「待领取」任务，不改任何状态。使用短编号（code）"""
+def create_task(token, template_code="CF-001", device_codes=None, name="咖啡速递", status="pending"):
+    """创建任务：只创建「待领取」任务，不改任何状态。按短编号创建，无需 UUID"""
+    if device_codes is None:
+        device_codes = ["Coffee-01", "Lumi-01"]
     body = {
         "template_code": template_code,
         "device_codes": device_codes,
         "name": name,
-        "status": "pending",
+        "status": status,
     }
     response = requests.post(CREATE_TASK_URL, headers=headers(token), json=body)
     if response.status_code == 201:
@@ -171,22 +143,7 @@ if __name__ == "__main__":
     if not token:
         exit(1)
 
-    # ===== 模板/设备全部通过接口获取，不需要手动填任何 ID =====
-    templates = get_templates(token)
-    devices = get_devices(token)
-    if not templates:
-        print("没有可用模板，请先在 TMS 中创建任务模板")
-        exit(1)
-    if not devices:
-        print("没有可用设备，请先在 TMS 中注册设备")
-        exit(1)
-
-    # 默认用第一个模板 + 第一个设备；可按需改成你想要的编号
-    template_code = templates[0]["code"]
-    device_codes = [devices[0]["code"]]
-    print("\n使用模板编号: %s | 设备编号: %s" % (template_code, device_codes))
-
-    # 只创建待领取任务，不执行、不改状态
-    task = create_task(token, template_code, device_codes, name="接口测试-咖啡制作")
+    # 直接按固定 JSON 创建任务（不自动获取模板/设备）
+    task = create_task(token)
     if task:
         print("\n任务已创建，状态: 待领取 | 任务ID:", task["id"])
